@@ -64,6 +64,11 @@ jobs:
 
       - name: Download Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # cmdline-tools 16.0 起 Google 已移除 SDK "tools" 包。
+          # action 默认 packages 是 "tools platform-tools"，会让
+          # sdkmanager tools 报 "Failed to find package 'tools'" 并退出 1。
+          packages: platform-tools
 
       - name: Set JAVA_HOME
         run: |
