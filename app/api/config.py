@@ -90,8 +90,11 @@ async def get_music_config(request: Request):
     config = getattr(request.app.state, 'config', None)
     if config:
         return {
-            "enabled": config.get("music.enabled", False),
+            "enabled": config.get("music.enabled", True),
             "source": config.get("music.source", "netEase"),
+            "use_media_server": config.get("music.use_media_server", True),
+            "media_url": config.get("music.media_url", "http://192.168.6.113:8100"),
+            "play_via_webview": config.get("music.play_via_webview", True),
             "local_api_url": config.get("music.local_api_url", "http://localhost:3000"),
             "logged_in": bool(config.get("music.cookie", ""))
         }
@@ -105,8 +108,11 @@ async def save_music_config(request: Request):
     data = await request.json()
 
     if config:
-        config.set("music.enabled", data.get("enabled", False))
+        config.set("music.enabled", data.get("enabled", True))
         config.set("music.source", data.get("source", "netEase"))
+        config.set("music.use_media_server", data.get("use_media_server", True))
+        config.set("music.media_url", data.get("media_url", "http://192.168.6.113:8100"))
+        config.set("music.play_via_webview", data.get("play_via_webview", True))
         config.set("music.local_api_url", data.get("local_api_url", "http://localhost:3000"))
         config.save()
 

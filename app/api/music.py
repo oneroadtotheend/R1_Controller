@@ -22,11 +22,31 @@ async def get_status(request: Request):
     if not config or not music:
         return {"logged_in": False, "source": "netEase"}
 
-    logged_in = bool(config.get("music.cookie", ""))
-    return {
-        "logged_in": logged_in,
+    result = {
+        "logged_in": bool(config.get("music.cookie", "")),
         "source": config.get("music.source", "netEase")
     }
+    # 主链路状态直接来自曲库 /api/health，供面板与 Service Monitor 共用
+    if config.get("music.use_media_server", True):
+        h = music.health()
+        result.update({
+            "source": "mediaServer",
+            "media_ok": h.get("ok"),
+            "media_ver": h.get("ver"),
+            "media_quality": h.get("quality"),
+            "media_url": h.get("url"),
+            "media_error": h.get("error", ""),
+        })
+    return result
+
+
+@router.get("/health")
+async def music_health(request: Request):
+    """曲库探活（Service Monitor / 前端共用）"""
+    music = getattr(request.app.state, 'music', None)
+    if not music:
+        return {"ok": False, "error": "服务未初始化"}
+    return music.health()
 
 
 @router.get("/qrcode")
@@ -149,39 +169,41 @@ async def play(request: Request):
     song_id = data.get("song_id")
     song_name = data.get("name", "")
     artist = data.get("artist", "")
-    source = data.get("source", config.get("music.source", "netEase"))
+    direct_url = data.get("url", "")
 
-    if not song_id:
+    if not song_id and not direct_url:
         raise HTTPException(status_code=400, detail="请选择歌曲")
 
-    # 获取播放地址
+    # 获取播放地址：曲库缓存命中即返回局域网 mp3；也接受前端直传 url
     try:
-        play_url_data = music.get_play_url(song_id)
+        if direct_url:
+            play_url_data = {"url": direct_url, "via": "mediaServer"}
+        else:
+            play_url_data = music.get_play_url(song_id)
         if not play_url_data or not play_url_data.get('url'):
-            return {"success": False, "message": "无法获取播放地址"}
+            return {"success": False, "message": "无法获取播放地址，请检查曲库服务"}
 
-        play_url = play_url_data.get('url')
+        play_url = play_url_data['url']
+        via = play_url_data.get('via', '')
 
-        # 如果有EchoService，让R1播放
-        if echo:
+        # 默认由 WebView 的 <audio> 直接播局域网 mp3，不再走 EchoService 广播
+        # （旧固件把公网 CDN 地址丢给 mediaserver 播不出，这条链路已弃用）
+        if not config.get("music.play_via_webview", True) and echo:
             try:
                 echo.play_url(play_url, song_name, artist)
-                return {
-                    "success": True,
-                    "url": play_url,
-                    "message": "已在R1上开始播放"
-                }
+                return {"success": True, "url": play_url, "via": via,
+                        "message": "已在R1上开始播放"}
             except Exception as e:
-                return {
-                    "success": True,
-                    "url": play_url,
-                    "message": f"获取播放地址成功，但R1播放失败: {str(e)}"
-                }
+                return {"success": True, "url": play_url, "via": via,
+                        "message": f"获取播放地址成功，但R1播放失败: {str(e)}"}
 
         return {
             "success": True,
             "url": play_url,
-            "message": "获取播放地址成功"
+            "via": via or "webview",
+            "name": song_name or play_url_data.get('name', ''),
+            "artist": artist or play_url_data.get('artist', ''),
+            "message": "已获取局域网播放地址"
         }
     except Exception as e:
         return {"success": False, "message": str(e)}

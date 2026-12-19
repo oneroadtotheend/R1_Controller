@@ -17,6 +17,7 @@ import subprocess
 from typing import Optional, Dict, Any, Callable
 from datetime import datetime
 from enum import Enum
+from fastapi import Request
 
 
 class ServiceStatus(Enum):
@@ -391,6 +392,14 @@ class R1ServiceMonitor:
 def create_monitor_routes(app, monitor: R1ServiceMonitor):
     """创建监控相关的API路由"""
     
+    @app.get("/api/monitor/music")
+    async def get_music_health(request: Request):
+        """局域网曲库探活: ok/ver/quality/sources/lxDead"""
+        music = getattr(request.app.state, 'music', None)
+        if not music:
+            return {"ok": False, "error": "音乐服务未初始化"}
+        return music.health()
+
     @app.get("/api/monitor/status")
     async def get_monitor_status():
         """获取监控状态"""

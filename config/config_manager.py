@@ -51,9 +51,13 @@ class ConfigManager:
             },
             # 音乐服务配置
             "music": {
-                "enabled": False,
+                "enabled": True,
                 "source": "netEase",
-                "local_api_url": "http://localhost:3000",  # 本地API地址
+                "use_media_server": True,                    # 主链路: 局域网小智曲库
+                "media_url": "http://192.168.6.113:8100",     # 曲库地址(返回局域网128k mp3)
+                "media_timeout": 4,                          # 曲库请求超时(秒)
+                "play_via_webview": True,                    # 用WebView <audio> 播放, 不再发EchoService广播
+                "local_api_url": "http://localhost:3000",    # 回退链路: 原网易云API
                 "cookie": "",
                 "qrcode_login": True,
                 "sync_favorites": True
