@@ -15,17 +15,23 @@ source.include_patterns = app/*,modules/*,config/*
 version = 2.0.0
 
 # 依赖（锁定纯Python版本，避免 pydantic v2 的 Rust 扩展在 p4a 无法编译）
-requirements = python3==3.11.9,hostpython3==3.11.9,kivy==2.2.1,pyjnius,fastapi==0.95.2,uvicorn==0.23.2,jinja2==3.1.2,pyyaml==6.0.1,requests==2.31.0,qrcode==7.4.2,pillow==10.1.0,pydantic==1.10.13
+# 不使用 kivy/SDL2：R1 定制 ROM 没有剪贴板服务，SDL2 bootstrap 启动时
+# SDLClipboardHandler.addPrimaryClipChangedListener 会 NPE 崩溃。
+requirements = python3==3.11.9,hostpython3==3.11.9,pyjnius,fastapi==0.95.2,uvicorn==0.23.2,jinja2==3.1.2,pyyaml==6.0.1,requests==2.31.0,qrcode==7.4.2,pillow==10.1.0,pydantic==1.10.13
 
 # 横竖屏都支持
 orientation = portrait
 fullscreen = True
 
-# 入口
-# (str) Android 入口必须是 Java Activity 类全名，不是 Python 脚本名。
-# 写成 main.py 会让 Manifest 里 android:name="main.py"，启动时 ClassNotFoundException。
-# main.py 作为 Python 入口由 buildozer 默认识别，无需在此配置。
-android.entrypoint = org.kivy.android.PythonActivity
+# 入口 / bootstrap
+# webview bootstrap 的 Manifest 已固定 org.kivy.android.PythonActivity，
+# 不需要 android.entrypoint（p4a 明确说 webview 无需 entrypoint）。
+# 它启动 WebViewLoader 线程轮询 localhost:<p4a.port>，服务就绪后自动
+# loadUrl("http://127.0.0.1:<port>/")，Python 侧只需把 FastAPI 跑起来。
+p4a.bootstrap = webview
+# R1 原厂 com.phicomm.speaker.device 已占用 8080，改用 8081 避免冲突。
+# 必须与 config/config_manager.py 的 server.port 一致。
+p4a.port = 8081
 
 # 权限：联网加载Web资源/外部CDN、录音(语音)、唤醒锁(防休眠)
 android.permissions = INTERNET,ACCESS_NETWORK_STATE,RECORD_AUDIO,WAKE_LOCK,READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_STORAGE

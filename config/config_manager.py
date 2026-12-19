@@ -37,7 +37,8 @@ class ConfigManager:
             # 服务器配置
             "server": {
                 "host": "0.0.0.0",
-                "port": 8080,
+                # R1 原厂应用占用 8080，改用 8081；必须与 buildozer.spec 的 p4a.port 一致
+                "port": 8081,
                 "debug": True
             },
             # 大模型配置

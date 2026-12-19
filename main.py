@@ -6,7 +6,7 @@
 
 两种运行模式：
   - PC模式：直接 uvicorn 运行，浏览器访问
-  - Android模式(打包为APK)：Kivy WebView 内嵌浏览器加载本地FastAPI服务
+  - Android模式(打包为APK)：p4a webview bootstrap 内嵌 WebView 加载本地FastAPI服务
 """
 
 import os
@@ -34,31 +34,17 @@ def run_pc():
 
 
 def run_android():
-    """Android模式(APK)：Kivy承载WebView加载本地FastAPI"""
-    import threading
-    import time
+    """Android模式(APK)：p4a webview bootstrap 内嵌 WebView 加载本地FastAPI
 
+    webview bootstrap 会启动 WebViewLoader 线程轮询 localhost:<p4a.port>，
+    端口就绪后自动 loadUrl("http://127.0.0.1:<port>/")，所以 Python 侧
+    只需阻塞式运行 uvicorn，不需要 Kivy / SDL2（R1 定制 ROM 缺剪贴板服务，
+    SDL2 bootstrap 启动即 NPE 崩溃）。
+    """
     config, app = _build_app()
-    port = config.get("server.port", 8080)
-
-    def start_server():
-        # 监听所有网卡，便于从其他设备浏览器访问；本机WebView用127.0.0.1回环
-        uvicorn.run(app, host="0.0.0.0", port=port, reload=False)
-
-    t = threading.Thread(target=start_server, daemon=True)
-    t.start()
-    time.sleep(3)
-
-    from kivy.app import App
-    from kivy.uix.webview import WebView
-
-    class R1App(App):
-        def build(self):
-            wv = WebView(url=f"http://127.0.0.1:{port}")
-            wv.size_hint = (1, 1)
-            return wv
-
-    R1App().run()
+    port = config.get("server.port", 8081)
+    # 监听所有网卡，便于局域网其它设备直接访问控制端
+    uvicorn.run(app, host="0.0.0.0", port=port, reload=False)
 
 
 if __name__ == "__main__":
