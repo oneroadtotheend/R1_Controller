@@ -22,7 +22,10 @@ orientation = portrait
 fullscreen = True
 
 # 入口
-android.entrypoint = main.py
+# (str) Android 入口必须是 Java Activity 类全名，不是 Python 脚本名。
+# 写成 main.py 会让 Manifest 里 android:name="main.py"，启动时 ClassNotFoundException。
+# main.py 作为 Python 入口由 buildozer 默认识别，无需在此配置。
+android.entrypoint = org.kivy.android.PythonActivity
 
 # 权限：联网加载Web资源/外部CDN、录音(语音)、唤醒锁(防休眠)
 android.permissions = INTERNET,ACCESS_NETWORK_STATE,RECORD_AUDIO,WAKE_LOCK,READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_STORAGE
