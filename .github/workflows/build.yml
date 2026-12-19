@@ -183,6 +183,27 @@ jobs:
             exit 1
           fi
 
+          # 3.75 ndk-build 未指定 APP_PLATFORM 时默认按最高 API 编译
+          # (日志里 -target armv7-none-linux-androideabi31)，导致链接到
+          # API 23+ 才有的 libc 符号。显式锁到设备支持的 android-21。
+          AM="$P4A_DIR/pythonforandroid/bootstraps/service_only/build/jni/Application.mk"
+          if ! grep -q 'APP_PLATFORM' "$AM"; then
+            echo 'APP_PLATFORM := android-21' >> "$AM"
+          fi
+          tail -3 "$AM"
+
+          # 3.8 NDK r28c 编译出的 libmain.so 会引用 libc 的 __register_atfork，
+          # 但 Android 5.1.1 (API 22) 的 /system/lib/libc.so 不导出它，
+          # dlopen 报 "cannot locate symbol __register_atfork"，Python 线程起不来。
+          # 逐符号比对确认：除 Py* (由 libpython3.11.so 提供) 外仅缺这一个。
+          # 给 start.c 追加一个 no-op 实现，让链接器在库内部解析。
+          START="$P4A_DIR/pythonforandroid/bootstraps/common/build/jni/application/src/start.c"
+          if ! grep -q '__register_atfork' "$START"; then
+            echo 'int __register_atfork(void (*prepare)(void), void (*parent)(void), void (*child)(void), void *dso_handle) { (void)prepare; (void)parent; (void)child; (void)dso_handle; return 0; }' >> "$START"
+          fi
+          echo "Patched __register_atfork stub:"
+          tail -1 "$START"
+
           # 4. 让 buildozer 失败时暴露真实错误
           set -o pipefail
 
