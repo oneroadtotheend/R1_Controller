@@ -139,6 +139,20 @@ jobs:
             exit 1
           fi
 
+          # 3.5 Patch p4a master 的 service_only bootstrap bug
+          # bootstraps/common/build/build.py 的 parse_args_and_make_package()
+          # 无条件访问 args.orientation / args.manifest_orientation，但这两个
+          # 参数只在 get_bootstrap_name() != "service_only" 时才注册，
+          # 导致 AttributeError: 'Namespace' object has no attribute 'orientation'。
+          BB="$P4A_DIR/pythonforandroid/bootstraps/common/build/build.py"
+          sed -i 's/        args.orientation, args.manifest_orientation/        getattr(args, "orientation", []), getattr(args, "manifest_orientation", None)/' "$BB"
+          if ! grep -q 'getattr(args, "orientation"' "$BB"; then
+            echo "FATAL: service_only orientation patch did not apply"
+            exit 1
+          fi
+          echo "Patched service_only orientation bug:"
+          grep -n -A2 'args.manifest_orientation = get_manifest_orientation' "$BB"
+
           # 4. 让 buildozer 失败时暴露真实错误
           set -o pipefail
 
