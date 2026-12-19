@@ -153,6 +153,19 @@ jobs:
           echo "Patched service_only orientation bug:"
           grep -n -A2 'args.manifest_orientation = get_manifest_orientation' "$BB"
 
+          # 3.6 Patch p4a master 的 service_only PythonActivity.onCreate bug
+          # 该分支把 unpackAsset/unpackPyBundle 直接放进 onCreate，但
+          # `this.mActivity = this;` 在 super.onCreate() 之后才执行，
+          # 于是 PythonUtil.getResourceString(mActivity.getResources()) 直接 NPE。
+          SO="$P4A_DIR/pythonforandroid/bootstraps/service_only/build/src/main/java/org/kivy/android/PythonActivity.java"
+          sed -i 's|        Log.v(TAG, "My oncreate running");|        Log.v(TAG, "My oncreate running");\n        this.mActivity = this;  // PATCH: mActivity was null during unpackAsset|' "$SO"
+          if ! grep -q 'PATCH: mActivity was null' "$SO"; then
+            echo "FATAL: service_only PythonActivity patch did not apply"
+            exit 1
+          fi
+          echo "Patched service_only PythonActivity onCreate:"
+          grep -n 'this.mActivity = this;' "$SO"
+
           # 4. 让 buildozer 失败时暴露真实错误
           set -o pipefail
 
