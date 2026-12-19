@@ -9,7 +9,7 @@
 - 全球覆盖
 """
 
-import requests
+from modules import http_compat as requests
 from typing import Optional, Dict, Any
 
 

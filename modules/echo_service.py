@@ -13,7 +13,7 @@
 import subprocess
 import json
 import time
-import requests
+from modules import http_compat as requests
 from typing import Optional, Dict, Any, Callable
 from enum import Enum
 

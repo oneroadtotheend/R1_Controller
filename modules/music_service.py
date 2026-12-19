@@ -13,7 +13,7 @@
 内存约束(R1 512MB): 只缓存最近 20 条 rid->url 映射, 不做音频转发。
 """
 
-import requests
+from modules import http_compat as requests
 import time
 import random
 

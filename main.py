@@ -10,6 +10,72 @@
 """
 
 import os
+
+
+def _install_android_ssl_stub():
+    """R1(Android 5.1.1) 专用：注入一个仅满足 http 场景的 ssl 桩模块。
+
+    p4a 编出的 _ssl.cpython-311.so 依赖 OpenSSL 3.x 的 libcrypto.so，
+    但 Android 5.1 的 linker 会优先命中 /system/lib/libcrypto.so
+    (旧 BoringSSL)，导致 `import ssl` 报
+    `cannot locate symbol "X509_OBJECT_free"`。控制端与局域网曲库都走
+    http://，不需要 TLS；uvicorn 只在模块导入时读取几个 ssl 常量，
+    所以注入桩即可，HTTPS 相关函数一旦被调用会明确报错。
+    """
+    if not os.environ.get('ANDROID_ARGUMENT'):
+        return
+    import sys
+    import types
+    if 'ssl' in sys.modules:
+        return
+    m = types.ModuleType('ssl')
+    m.PROTOCOL_TLS = 2
+    m.PROTOCOL_TLS_CLIENT = 16
+    m.PROTOCOL_TLS_SERVER = 16
+    m.CERT_NONE = 0
+    m.CERT_OPTIONAL = 1
+    m.CERT_REQUIRED = 2
+    m.SSLContext = object
+    m.VerifyMode = int
+    m.SSLError = OSError
+    m.SSLWantReadError = OSError
+    m.SSLWantWriteError = OSError
+    m.SSLEOFError = OSError
+    m.SSLCertVerificationError = OSError
+    m.SSLSyscallError = OSError
+    m.SSLZeroReturnError = OSError
+    m.SSLError = OSError
+    m.CertificateError = OSError
+    m.HAS_SNI = False
+    m.HAS_ALPN = False
+    m.OPENSSL_VERSION_NUMBER = 0
+    m.OPENSSL_VERSION_INFO = (0, 0, 0, 0, 0)
+    m.OPENSSL_VERSION = 'unavailable (R1 Android 5.1 compatibility stub)'
+    for _name in ('OP_ALL', 'OP_NO_SSLv2', 'OP_NO_SSLv3', 'OP_NO_TLSv1',
+                  'OP_NO_TLSv1_1', 'OP_NO_TLSv1_2', 'OP_NO_TLSv1_3',
+                  'OP_NO_COMPRESSION', 'OP_CIPHER_SERVER_PREFERENCE',
+                  'OP_SINGLE_DH_USE', 'OP_SINGLE_ECDH_USE'):
+        setattr(m, _name, 0)
+    class _DummyContext(object):
+        """urllib.request.build_opener() 会构造 HTTPSHandler 并预建 context，
+        必须给个能实例化的对象，真正发起 https 时再明确报错。"""
+        post_handshake_auth = None
+
+        def set_alpn_protocols(self, *args, **kwargs):
+            pass
+
+        def wrap_socket(self, *args, **kwargs):
+            raise NotImplementedError('TLS is unavailable on this R1 build; use http:// only')
+
+    m.create_default_context = lambda *a, **k: _DummyContext()
+    m._create_unverified_context = lambda *a, **k: _DummyContext()
+    m._create_default_https_context = lambda *a, **k: _DummyContext()
+    m.wrap_socket = lambda *a, **k: _DummyContext().wrap_socket()
+    sys.modules['ssl'] = m
+
+
+_install_android_ssl_stub()
+
 import uvicorn
 from app import create_app
 from config.config_manager import ConfigManager

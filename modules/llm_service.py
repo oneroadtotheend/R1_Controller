@@ -4,7 +4,7 @@
 大模型服务
 """
 
-import requests
+from modules import http_compat as requests
 import json
 import re
 
