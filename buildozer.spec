@@ -17,7 +17,10 @@ version = 2.0.0
 # 依赖（锁定纯Python版本，避免 pydantic v2 的 Rust 扩展在 p4a 无法编译）
 # 不使用 kivy/SDL2：R1 定制 ROM 没有剪贴板服务，SDL2 bootstrap 启动时
 # SDLClipboardHandler.addPrimaryClipChangedListener 会 NPE 崩溃。
-requirements = python3==3.11.9,hostpython3==3.11.9,pyjnius,fastapi==0.95.2,uvicorn==0.23.2,jinja2==3.1.2,pyyaml==6.0.1,requests==2.31.0,qrcode==7.4.2,pillow==10.1.0,pydantic==1.10.13
+# 注意：p4a 用 `pip download --no-deps` 装纯 Python 包，**不解析传递依赖**，
+# 所以 fastapi/uvicorn/jinja2 的依赖必须全部显式列出，否则 APK 里 import 就报
+# ModuleNotFoundError（第 10 版踩过 `No module named 'click'`）。
+requirements = python3==3.11.9,hostpython3==3.11.9,pyjnius,fastapi==0.95.2,starlette==0.27.0,uvicorn==0.23.2,click==8.1.7,h11==0.14.0,anyio==3.7.1,sniffio==1.3.0,idna==3.6,typing_extensions==4.9.0,jinja2==3.1.2,markupsafe==2.1.5,pyyaml==6.0.1,requests==2.31.0,qrcode==7.4.2,pillow==10.1.0,pydantic==1.10.13
 
 # 横竖屏都支持
 orientation = portrait
