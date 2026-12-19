@@ -166,6 +166,23 @@ jobs:
           echo "Patched service_only PythonActivity onCreate:"
           grep -n 'this.mActivity = this;' "$SO"
 
+          # 3.7 Android 5.1 的 linker 不认 GNU-hash-only 的 ELF
+          # (dlopen failed: empty/missing DT_HASH in "libmain.so" (built with
+          #  --hash-style=gnu?))。NDK 新版默认 --hash-style=gnu，
+          # 显式要求同时生成 SysV hash 才能让 R1 (API 22) 加载 libmain.so。
+          for MK in \
+            "$P4A_DIR/pythonforandroid/bootstraps/service_only/build/jni/application/src/Android.mk" \
+            "$P4A_DIR/pythonforandroid/bootstraps/common/build/jni/application/src/Android.mk"; do
+            if [ -f "$MK" ]; then
+              sed -i 's|LOCAL_LDFLAGS += -L$(PYTHON_LINK_ROOT) $(APPLICATION_ADDITIONAL_LDFLAGS)|LOCAL_LDFLAGS += -L$(PYTHON_LINK_ROOT) $(APPLICATION_ADDITIONAL_LDFLAGS) -Wl,--hash-style=both|' "$MK"
+              grep -n 'LOCAL_LDFLAGS' "$MK"
+            fi
+          done
+          if ! grep -Rq -- '-Wl,--hash-style=both' "$P4A_DIR/pythonforandroid/bootstraps/"; then
+            echo "FATAL: hash-style patch did not apply"
+            exit 1
+          fi
+
           # 4. 让 buildozer 失败时暴露真实错误
           set -o pipefail
 
