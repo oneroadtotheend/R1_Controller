@@ -24,14 +24,15 @@ orientation = portrait
 fullscreen = True
 
 # 入口 / bootstrap
-# webview bootstrap 的 Manifest 已固定 org.kivy.android.PythonActivity，
-# 不需要 android.entrypoint（p4a 明确说 webview 无需 entrypoint）。
-# 它启动 WebViewLoader 线程轮询 localhost:<p4a.port>，服务就绪后自动
-# loadUrl("http://127.0.0.1:<port>/")，Python 侧只需把 FastAPI 跑起来。
-p4a.bootstrap = webview
+# R1 定制 ROM 既缺剪贴板服务(SDL2 bootstrap 启动 NPE)，
+# 又没有任何 WebView 实现包 com.android.webview(webview bootstrap 启动抛
+# AndroidRuntimeException)。因此改用 service_only bootstrap：
+# 它只有一个 org.kivy.android.PythonActivity(无 SDL2 / 无 WebView)，
+# 直接启动 Python 线程跑 main.py，控制端页面由局域网浏览器访问。
+# Manifest 固定 PythonActivity，不需要 android.entrypoint。
+p4a.bootstrap = service_only
 # R1 原厂 com.phicomm.speaker.device 已占用 8080，改用 8081 避免冲突。
-# 必须与 config/config_manager.py 的 server.port 一致。
-p4a.port = 8081
+# 端口在 config/config_manager.py 的 server.port 配置。
 
 # 权限：联网加载Web资源/外部CDN、录音(语音)、唤醒锁(防休眠)
 android.permissions = INTERNET,ACCESS_NETWORK_STATE,RECORD_AUDIO,WAKE_LOCK,READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_STORAGE

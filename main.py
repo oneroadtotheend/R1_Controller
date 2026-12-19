@@ -6,7 +6,7 @@
 
 两种运行模式：
   - PC模式：直接 uvicorn 运行，浏览器访问
-  - Android模式(打包为APK)：p4a webview bootstrap 内嵌 WebView 加载本地FastAPI服务
+  - Android模式(打包为APK)：p4a service_only bootstrap 后台运行本地FastAPI服务
 """
 
 import os
@@ -34,12 +34,11 @@ def run_pc():
 
 
 def run_android():
-    """Android模式(APK)：p4a webview bootstrap 内嵌 WebView 加载本地FastAPI
+    """Android模式(APK)：p4a service_only bootstrap 后台运行本地FastAPI
 
-    webview bootstrap 会启动 WebViewLoader 线程轮询 localhost:<p4a.port>，
-    端口就绪后自动 loadUrl("http://127.0.0.1:<port>/")，所以 Python 侧
-    只需阻塞式运行 uvicorn，不需要 Kivy / SDL2（R1 定制 ROM 缺剪贴板服务，
-    SDL2 bootstrap 启动即 NPE 崩溃）。
+    service_only bootstrap 的 PythonActivity 无 SDL2 / 无 WebView（R1 定制 ROM
+    既缺剪贴板服务又缺 com.android.webview），直接启动 Python 线程跑 main.py。
+    因此这里阻塞式运行 uvicorn 即可，控制端页面由局域网浏览器访问控制。
     """
     config, app = _build_app()
     port = config.get("server.port", 8081)
