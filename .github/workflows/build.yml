@@ -204,6 +204,13 @@ jobs:
           echo "Patched __register_atfork stub:"
           tail -1 "$START"
 
+          # 3.9 纯 Python wheel 里的 .so 打包前清除
+          # pydantic==1.10.13 / markupsafe 等 wheel 带 x86_64 cython .so，
+          # 由 host pip 下载后被打进 ARM bundle，shadow 掉纯 .py 源码，
+          # 设备端 import 时报 bad ELF class。之前靠 run-as 手删 pydantic/*.so，
+          # 这里在构建期统一清除，全新 APK 开箱即用。
+          python3 ci/patch_p4a.py "$P4A_DIR"
+
           # 4. 让 buildozer 失败时暴露真实错误
           set -o pipefail
 
